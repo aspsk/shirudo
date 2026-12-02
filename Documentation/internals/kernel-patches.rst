@@ -31,8 +31,8 @@ Summary
      - Daniel Borkmann
      - No
      - All
-   * - ``0022-bpf-Let-sleepable-LSM-programs-attach-to-the-remaining-inode-hooks.patch``
-     - Daniel Borkmann
+   * - ``0022-bpf-Let-sleepable-LSM-programs-attach-to-six-more-inode-hooks.patch``
+     - Anton Protopopov, Daniel Borkmann
      - No
      - All
    * - ``0023-bpf-Treat-dentry-d_parent-as-a-trusted-pointer.patch``
@@ -144,22 +144,28 @@ Without it
     the operation changes, and a labeled inode without a mark looks
     unlabeled to the seal. :doc:`seal` lists this under its limits.
 
-Sleepable programs on the remaining inode hooks
------------------------------------------------
+Sleepable programs on six more inode hooks
+------------------------------------------
 
 Subject
-    bpf: Let sleepable LSM programs attach to the remaining inode hooks
+    bpf: Let sleepable LSM programs attach to six more inode hooks
 
 Files
-    ``kernel/bpf/bpf_lsm.c``.
+    ``kernel/bpf/bpf_lsm.c``, ``fs/bpf_fs_kfuncs.c``.
 
 What it changes
     The kernel keeps a list of the LSM hooks that take a sleepable BPF
     program. The patch adds ``inode_mkdir``, ``inode_link``,
     ``inode_set_acl``, ``inode_remove_acl``, ``inode_file_setattr`` and
-    ``inode_copy_up`` to it. Each is called from process context with
-    the inode lock held, as the hooks already in the list are, and may
-    sleep.
+    ``inode_copy_up`` to it. Each is called from process context and may
+    sleep. ``bpf_set_dentry_xattr()`` and ``bpf_remove_dentry_xattr()``
+    take the inode lock themselves, unless the hook is one whose caller
+    holds it, where the verifier calls their ``_locked`` variants. The
+    patch adds ``inode_set_acl``, ``inode_remove_acl`` and
+    ``inode_file_setattr``, whose callers hold the lock of the inode
+    they change, to that list, and refuses both kfuncs on
+    ``inode_copy_up``, where the overlay holds its copy-up lock and a
+    write of an xattr would copy the inode up again.
 
 Why shirudo needs it
     The seal reads labels with ``bpf_get_dentry_xattr()``, which sleeps,
