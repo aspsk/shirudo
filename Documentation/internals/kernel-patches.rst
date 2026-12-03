@@ -35,10 +35,6 @@ Summary
      - Anton Protopopov, Daniel Borkmann
      - No
      - All
-   * - ``0023-bpf-Treat-dentry-d_parent-as-a-trusted-pointer.patch``
-     - Daniel Borkmann
-     - No
-     - All
    * - ``0024-mm-Let-LSMs-check-read-only-remote-mm-access-under-CAP_PERFMON.patch``
      - Daniel Borkmann
      - No
@@ -54,8 +50,7 @@ Summary
 read permission before it returns a ``security.bpf.`` xattr to an LSM
 program, the sleepable hook set of ``kernel/bpf/bpf_lsm.c`` lacks
 ``inode_mkdir``, ``inode_link``, ``inode_set_acl``, ``inode_remove_acl``,
-``inode_file_setattr`` and ``inode_copy_up``, the verifier trusts
-``d_inode`` of a dentry but not ``d_parent``, ``fs/bpf_fs_kfuncs.c``
+``inode_file_setattr`` and ``inode_copy_up``, ``fs/bpf_fs_kfuncs.c``
 has no ``bpf_get_inode_xattr()``, and ``may_access_mm()`` grants a
 read-mode access to ``CAP_PERFMON`` without asking an LSM.
 
@@ -184,39 +179,6 @@ Why shirudo needs it
 
 Without it
     The kernel refuses the ``lsm.s/`` form of those programs, so the
-    ``seal`` object fails to load and ``init`` fails at "loading
-    enforcement", with the result the TPM command hook describes.
-
-Trusted dentry parent
----------------------
-
-Subject
-    bpf: Treat dentry->d_parent as a trusted pointer
-
-Files
-    ``kernel/bpf/verifier.c``.
-
-What it changes
-    The verifier lists the fields of a kernel structure that a program
-    may read as trusted pointers. For ``struct dentry`` it lists
-    ``d_inode``; the patch adds ``d_parent`` beside it, as trusted or
-    null, so a program checks it for NULL before use. The parent of a
-    dentry an inode hook receives is stable while the hook runs, under
-    the parent's inode lock the caller holds, and is never NULL, since
-    the root's points to itself.
-
-Why shirudo needs it
-    ``inode_create``, ``inode_mkdir``, ``inode_symlink``,
-    ``inode_mknod``, ``inode_link`` and ``inode_rename`` receive the
-    directory an entry goes into as a ``struct inode`` and the entry as
-    a dentry. ``bpf_get_dentry_xattr()`` takes a dentry, and the only
-    one the seal has for the directory is ``dentry->d_parent``. The
-    seal reads the directory's label from it and refreshes the
-    directory's mark on the way, which ``inode_init_security`` labels
-    the new inode from.
-
-Without it
-    The verifier refuses ``d_parent`` as the kfunc's argument, so the
     ``seal`` object fails to load and ``init`` fails at "loading
     enforcement", with the result the TPM command hook describes.
 

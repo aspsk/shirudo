@@ -81,8 +81,8 @@ Two kinds, each with its row and section in `kernel-patches.rst`:
   from breaking vmlinux BTF.
 
 A patch is `git format-patch` output: the author in `From:`, a subject
-in the kernel's form (`bpf: Treat dentry->d_parent as a trusted
-pointer`), a body that says why, written to go upstream as the kernel's
+in the kernel's form (`bpf: Add a bpf_get_inode_xattr kfunc`), a
+body that says why, written to go upstream as the kernel's
 `Documentation/process/submitting-patches.rst` asks, the author's
 `Signed-off-by:`, then the diffstat and the diff. An agent never adds a
 `Signed-off-by:`; the person gives it. The file name is
