@@ -5,8 +5,9 @@
 # t6144 -- the archive directory after its mark is evicted, and an
 # archive the eventlog does not cover. The seal reads the directory's
 # label in the entry hooks, so evicting the cache opens nothing: a hard
-# link of a labeled archive out of the directory, and a file, a link or
-# a rename into it, are refused with the mark gone, while shirudo's own
+# link of a labeled archive out of the directory, and a file, a
+# directory, a symbolic link, a FIFO, a link or a rename into it, are
+# refused with the mark gone, while shirudo's own
 # load still labels what it archives. An archive without a record of
 # its load, which a load stopped between its archive copy and its
 # extend leaves, is reported by status, ignored by init and removed by
@@ -114,11 +115,16 @@ test_expect_success 'nothing enters the archive directory while its mark is evic
 	before=$(counter SealEntry) &&
 	cp "$LOAD" "$KEEPDIR/plain.upatch" &&
 	evict && ! touch "$UPDIR/t6144.upatch" 2>/dev/null &&
+	evict && ! mkdir "$UPDIR/t6144-dir" 2>/dev/null &&
+	evict && ! ln -s /tmp "$UPDIR/t6144-symlink" 2>/dev/null &&
+	evict && ! mkfifo "$UPDIR/t6144-fifo" 2>/dev/null &&
 	evict && ! ln "$KEEPDIR/plain.upatch" "$UPDIR/t6144-link.upatch" 2>/dev/null &&
 	evict && ! mv "$KEEPDIR/plain.upatch" "$UPDIR/t6144-moved.upatch" 2>/dev/null &&
-	[ ! -e "$UPDIR/t6144.upatch" ] && [ ! -e "$UPDIR/t6144-link.upatch" ] &&
+	[ ! -e "$UPDIR/t6144.upatch" ] && [ ! -e "$UPDIR/t6144-dir" ] &&
+	[ ! -L "$UPDIR/t6144-symlink" ] && [ ! -e "$UPDIR/t6144-fifo" ] &&
+	[ ! -e "$UPDIR/t6144-link.upatch" ] &&
 	[ ! -e "$UPDIR/t6144-moved.upatch" ] && [ -s "$KEEPDIR/plain.upatch" ] &&
-	[ "$(counter SealEntry)" -ge $((before + 3)) ]
+	[ "$(counter SealEntry)" -ge $((before + 6)) ]
 '
 test_expect_success 'shirudo still labels what it archives after the eviction' '
 	evict &&
