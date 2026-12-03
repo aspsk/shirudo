@@ -43,6 +43,10 @@ Summary
      - Daniel Borkmann
      - No
      - All
+   * - ``0025-bpf-Add-a-bpf_get_inode_xattr-kfunc.patch``
+     - Anton Protopopov
+     - No
+     - All
 
 "In bpf-next" was checked against the bpf-next tree at commit
 ``57fae4059380``: ``include/linux/lsm_hook_defs.h`` there has no
@@ -51,8 +55,9 @@ read permission before it returns a ``security.bpf.`` xattr to an LSM
 program, the sleepable hook set of ``kernel/bpf/bpf_lsm.c`` lacks
 ``inode_mkdir``, ``inode_link``, ``inode_set_acl``, ``inode_remove_acl``,
 ``inode_file_setattr`` and ``inode_copy_up``, the verifier trusts
-``d_inode`` of a dentry but not ``d_parent``, and ``may_access_mm()``
-grants a read-mode access to ``CAP_PERFMON`` without asking an LSM.
+``d_inode`` of a dentry but not ``d_parent``, ``fs/bpf_fs_kfuncs.c``
+has no ``bpf_get_inode_xattr()``, and ``may_access_mm()`` grants a
+read-mode access to ``CAP_PERFMON`` without asking an LSM.
 
 An x86-64 target also needs upstream commit ``31ac959c915c``
 ("x86/ftrace: Mark jmp mode by clearing bit 63 of trampoline address"),
@@ -248,6 +253,40 @@ Without it
     The kernel's BTF has no ``bpf_lsm_mm_read_access``, so the pre-flight
     check ``kernel_lsm_hooks`` fails and ``init`` stops before it loads
     anything, with the result the TPM command hook describes.
+
+Inode xattr kfunc
+-----------------
+
+Subject
+    bpf: Add a bpf_get_inode_xattr kfunc
+
+Files
+    ``fs/bpf_fs_kfuncs.c``.
+
+What it changes
+    The patch adds ``bpf_get_inode_xattr()``, which reads an extended
+    attribute of an inode. It finds any dentry of the inode with
+    ``d_find_any_alias()``, reads the attribute through
+    ``bpf_get_dentry_xattr()`` and returns ``ENOENT`` when the inode has
+    no dentry. A directory has exactly one. The kfunc sleeps and only
+    reads.
+
+Why shirudo needs it
+    ``inode_create``, ``inode_mkdir``, ``inode_symlink``,
+    ``inode_mknod``, ``inode_link`` and ``inode_rename`` receive the
+    directory an entry goes into as a ``struct inode`` and the entry as
+    a dentry. The seal reads the directory's label from that inode and
+    refreshes the directory's mark on the way, which
+    ``inode_init_security`` labels the new inode from. The only dentry
+    the seal has for the directory is ``dentry->d_parent``, which the
+    verifier does not trust: trusting it would trust it on every hook,
+    including those where the parent's lock is not held and a
+    concurrent rename can free the old parent.
+
+Without it
+    The kernel has no such kfunc, so the ``seal`` object fails to load
+    and ``init`` fails at "loading enforcement", with the result the
+    TPM command hook describes.
 
 Related
 -------

@@ -58,8 +58,8 @@ The test suite uses the pinned artifact built from :src:`kernel/`.
 shirudo defines ``KEY_SPEC_DM_VERITY_KEYRING`` (-10) itself when
 the UAPI headers lack it. The ``tpm_command`` LSM hook, the label reads
 without the calling task's permission, the sleepable form of six inode
-hooks, the trusted ``d_parent`` and the ``mm_read_access`` LSM hook are
-not in bpf-next;
+hooks, the trusted ``d_parent``, ``bpf_get_inode_xattr()`` and the
+``mm_read_access`` LSM hook are not in bpf-next;
 :doc:`kernel-patches` lists the patches the test kernel carries. A
 kernel is admitted by the ABI check below, not by its release string.
 
