@@ -617,7 +617,7 @@ Hooks in seal
        ``lsm.s/inode_symlink``, ``lsm.s/inode_mknod``,
        ``lsm.s/inode_link``
      - A new entry in a labeled directory to a task without authority,
-       read from the entry's parent dentry, and a hard link of a labeled
+       read from the directory's inode, and a hard link of a labeled
        inode anywhere. Each refreshes the directory's mark.
      - ``EACCES``: ``SealEntry``
      - :ref:`The label verdict <seal-label-verdict>`.

@@ -173,14 +173,14 @@ What it changes
     write of an xattr would copy the inode up again.
 
 Why shirudo needs it
-    The seal reads labels with ``bpf_get_dentry_xattr()``, which sleeps,
-    so only a sleepable program can decide an operation by a label.
-    ``lsm.s/inode_mkdir`` and ``lsm.s/inode_link`` read the label of the
-    directory the entry goes into, ``lsm.s/inode_set_acl``,
-    ``lsm.s/inode_remove_acl`` and ``lsm.s/inode_file_setattr`` the
-    label of the inode they change, and ``lsm.s/inode_copy_up`` the
-    label of the inode an overlay copies up, instead of a mark that an
-    eviction of the inode empties.
+    The seal reads labels with ``bpf_get_dentry_xattr()`` and
+    ``bpf_get_inode_xattr()``, which sleep, so only a sleepable program
+    can decide an operation by a label. ``lsm.s/inode_mkdir`` and
+    ``lsm.s/inode_link`` read the label of the directory the entry goes
+    into, ``lsm.s/inode_set_acl``, ``lsm.s/inode_remove_acl`` and
+    ``lsm.s/inode_file_setattr`` the label of the inode they change, and
+    ``lsm.s/inode_copy_up`` the label of the inode an overlay copies up,
+    instead of a mark that an eviction of the inode empties.
 
 Without it
     The kernel refuses the ``lsm.s/`` form of those programs, so the

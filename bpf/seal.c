@@ -42,6 +42,8 @@ int bpf_get_dentry_xattr(struct dentry *dentry, const char *name__str,
 			 struct bpf_dynptr *value_p) __ksym;
 int bpf_get_file_xattr(struct file *file, const char *name__str,
 		       struct bpf_dynptr *value_p) __ksym;
+int bpf_get_inode_xattr(struct inode *inode, const char *name__str,
+			struct bpf_dynptr *value_p) __ksym;
 int bpf_inode_init_xattr(struct xattr *xattrs, int *xattr_count__ctx_out,
 			 const char *name__str,
 			 const struct bpf_dynptr *value_p) __ksym;
@@ -491,40 +493,38 @@ int BPF_PROG(shirudo_seal_inode_unlink, struct inode *dir,
  * A sealed directory takes new entries from shirudo alone. The label a
  * creation inherits stops writes to the new inode, but a rename or a
  * link brings an inode in with its contents, and a symbolic link sends
- * whoever follows it elsewhere. The directory's label is read from the
- * new entry's parent dentry, and its mark refreshed on the way, which
+ * whoever follows it elsewhere. The label is read from the directory
+ * the entry goes into, and its mark refreshed on the way, which
  * inode_init_security labels the new inode from a moment later.
  */
-static __always_inline int seal_parent(struct dentry *dentry,
-				       enum tamper_point point)
+static __always_inline int seal_dir(struct inode *dir,
+				    enum tamper_point point)
 {
 	struct task_struct *task = bpf_get_current_task_btf();
 	struct seal_scratch *s = seal_scratch_get(task);
-	struct dentry *parent = dentry->d_parent;
 	struct bpf_dynptr tdp;
 	int tlen;
 
-	if (!s || !parent)
+	if (!s)
 		return seal_caller(point);
 	bpf_dynptr_from_mem(s->target, LABEL_LEN, 0, &tdp);
-	tlen = bpf_get_dentry_xattr(parent, XATTR_SEAL, &tdp);
-	if (parent->d_inode)
-		seal_mark(parent->d_inode, s->target, tlen);
-	return seal_verdict(tlen, NULL, parent->d_inode, point);
+	tlen = bpf_get_inode_xattr(dir, XATTR_SEAL, &tdp);
+	seal_mark(dir, s->target, tlen);
+	return seal_verdict(tlen, NULL, dir, point);
 }
 
 SEC("lsm.s/inode_create")
 int BPF_PROG(shirudo_seal_inode_create, const struct mnt_idmap *idmap,
 	     struct inode *dir, struct dentry *dentry, umode_t mode, int ret)
 {
-	return ret ? ret : seal_parent(dentry, TAMPER_SEAL_ENTRY);
+	return ret ? ret : seal_dir(dir, TAMPER_SEAL_ENTRY);
 }
 
 SEC("lsm.s/inode_mkdir")
 int BPF_PROG(shirudo_seal_inode_mkdir, const struct mnt_idmap *idmap,
 	     struct inode *dir, struct dentry *dentry, umode_t mode, int ret)
 {
-	return ret ? ret : seal_parent(dentry, TAMPER_SEAL_ENTRY);
+	return ret ? ret : seal_dir(dir, TAMPER_SEAL_ENTRY);
 }
 
 SEC("lsm.s/inode_symlink")
@@ -532,7 +532,7 @@ int BPF_PROG(shirudo_seal_inode_symlink, const struct mnt_idmap *idmap,
 	     struct inode *dir, struct dentry *dentry, const char *old_name,
 	     int ret)
 {
-	return ret ? ret : seal_parent(dentry, TAMPER_SEAL_ENTRY);
+	return ret ? ret : seal_dir(dir, TAMPER_SEAL_ENTRY);
 }
 
 SEC("lsm.s/inode_mknod")
@@ -540,7 +540,7 @@ int BPF_PROG(shirudo_seal_inode_mknod, const struct mnt_idmap *idmap,
 	     struct inode *dir, struct dentry *dentry, umode_t mode, dev_t dev,
 	     int ret)
 {
-	return ret ? ret : seal_parent(dentry, TAMPER_SEAL_ENTRY);
+	return ret ? ret : seal_dir(dir, TAMPER_SEAL_ENTRY);
 }
 
 /* A sealed inode is linked nowhere by anyone else: it keeps its label. */
@@ -556,7 +556,7 @@ int BPF_PROG(shirudo_seal_inode_link, const struct mnt_idmap *idmap,
 	err = seal_dentry(NULL, old_dentry, TAMPER_SEAL_ENTRY);
 	if (err)
 		return err;
-	return seal_parent(new_dentry, TAMPER_SEAL_ENTRY);
+	return seal_dir(dir, TAMPER_SEAL_ENTRY);
 }
 
 /*
@@ -602,7 +602,7 @@ int BPF_PROG(shirudo_seal_inode_rename, struct inode *old_dir,
 	err = seal_ancestor(old_dentry);
 	if (err)
 		return err;
-	err = seal_parent(new_dentry, TAMPER_SEAL_ENTRY);
+	err = seal_dir(new_dir, TAMPER_SEAL_ENTRY);
 	if (err)
 		return err;
 	if (!target)

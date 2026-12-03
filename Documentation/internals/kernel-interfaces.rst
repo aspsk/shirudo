@@ -361,12 +361,12 @@ LSM hooks
    * - ``inode_create``, ``inode_symlink``, ``inode_mknod``,
        ``inode_rename`` (all sleepable)
      - ``seal``
-     - Carried patch 0023, for the read of ``dentry->d_parent``
+     - Carried patch 0025, for ``bpf_get_inode_xattr()``
    * - ``inode_mkdir``, ``inode_link``, ``inode_set_acl``,
        ``inode_remove_acl``, ``inode_file_setattr``, ``inode_copy_up``
        (all sleepable)
      - ``seal``
-     - Carried patch 0022, and 0023 for ``inode_mkdir`` and
+     - Carried patch 0022, and 0025 for ``inode_mkdir`` and
        ``inode_link``
 
 A hook the kernel's BTF lacks fails the pre-flight check
@@ -388,6 +388,11 @@ Kfuncs and helpers
        Sleepable; upstream they check ``MAY_READ`` for the calling task
        first, which carried patch 0021 skips for ``security.bpf.``
        names.
+   * - ``bpf_get_inode_xattr()``
+     - Read ``security.bpf.shirudo`` of the directory an entry goes
+       into. Sleepable; reads through a dentry of the inode and checks
+       permission as ``bpf_get_dentry_xattr()`` does. Carried patch
+       0025 adds it.
    * - ``bpf_inode_init_xattr()``
      - Add the label in ``inode_init_security``.
    * - ``bpf_real_data_inode()``

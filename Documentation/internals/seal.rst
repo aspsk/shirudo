@@ -249,8 +249,8 @@ a rename of a marked directory, or over one, needs runtime authority
 A labeled directory takes new entries only from a task with runtime
 authority: ``inode_create``, ``inode_mkdir``, ``inode_symlink``,
 ``inode_mknod``, ``inode_link`` and a rename into it (``SealEntry``).
-Each of these hooks reads the directory's label from the new entry's
-parent dentry. A label stops writes to an inode, but a rename or a hard
+Each of these hooks reads the directory's label from the directory's
+inode. A label stops writes to an inode, but a rename or a hard
 link brings an inode in with its contents, and a symbolic link sends
 whoever follows it elsewhere. A hard link of a labeled inode is refused
 anywhere to the same tasks (``SealEntry``), so a sealed inode keeps its
@@ -264,10 +264,11 @@ upper directory and leave the sealed inode as it was.
 Reading the label
 ~~~~~~~~~~~~~~~~~
 
-The seal reads the label with the ``bpf_get_file_xattr()`` and
-``bpf_get_dentry_xattr()`` kfuncs. With the kernel project patch they
-return a ``security.bpf.`` label as the in-kernel LSMs read theirs,
-without the calling task's permission. Upstream they first check that
+The seal reads the label with the ``bpf_get_file_xattr()``,
+``bpf_get_dentry_xattr()`` and ``bpf_get_inode_xattr()`` kfuncs. With
+the kernel project patch they return a ``security.bpf.`` label as the
+in-kernel LSMs read theirs, without the calling task's permission.
+Upstream they first check that
 the calling task may read the inode, against its raw ids, and root can
 make any label unreadable to a caller that may still write: through an
 idmapped bind mount or an ACL, and then acting at a file system uid
@@ -393,12 +394,11 @@ Marks are a cache
     A mark is a cache of a label the seal read. When the kernel evicts
     an inode, under memory pressure or through ``vm.drop_caches``, its
     mark goes with it, and nothing opens: every hook that decides reads
-    the label, and the entry hooks read the directory's from the new
-    entry's parent dentry and refresh its mark on the way, which
-    ``inode_init_security``, the one hook without a dentry, labels the
-    new inode from in the same operation. On a kernel without the
-    carried patches 0022 and 0023, the seal's entry hooks do not load
-    and ``init`` fails.
+    the label, and the entry hooks read the directory's from its inode
+    and refresh its mark on the way, which ``inode_init_security``, the
+    one hook without a dentry, labels the new inode from in the same
+    operation. On a kernel without the carried patches 0022 and 0025,
+    the seal's entry hooks do not load and ``init`` fails.
 
 Label reads on an upstream kernel
     Without carried patch 0021, the kfuncs check that the calling

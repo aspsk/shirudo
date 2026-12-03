@@ -190,10 +190,10 @@ directory they change as a ``struct inode``; its dentry is only the new
 entry's ``d_parent``, a pointer the verifier does not trust. Two kernel
 project patches change that (:doc:`/internals/kernel-patches`):
 0022 adds ``inode_mkdir``, ``inode_link``, ``inode_copy_up`` and the ACL
-and inode flag hooks to the sleepable set, and 0023 lets a program pass
-``dentry->d_parent`` to the read kfuncs. Whether a hook can read the
-label it decides by, the directory's or for ``inode_copy_up`` the copied
-inode's, then comes out as follows:
+and inode flag hooks to the sleepable set, and 0025 adds
+``bpf_get_inode_xattr()``, which reads an xattr of an inode. Whether a
+hook can read the label it decides by, the directory's or for
+``inode_copy_up`` the copied inode's, then comes out as follows:
 
 .. list-table::
    :header-rows: 1
@@ -214,15 +214,15 @@ inode's, then comes out as follows:
    * - ``inode_link``, ``inode_mkdir``
      - An inode, and the new entry as a dentry
      - With 0022
-     - With 0022 and 0023
+     - With 0022 and 0025
    * - ``inode_create``, ``inode_mknod``, ``inode_symlink``
      - An inode, and the new entry as a dentry
      - Yes
-     - With 0023
+     - With 0025
    * - ``inode_rename``
      - Two inodes, and both entries as dentries
      - Yes
-     - With 0023
+     - With 0025
    * - ``file_open``
      - A file, when it opens the directory itself
      - Yes
@@ -258,7 +258,8 @@ under ``/var/lib/shirudo`` on its first run, and ``/run/shirudo`` and
 receives the label as it is created, with ``bpf_inode_init_xattr()``.
 
 The seal's sleepable programs read the label with
-``bpf_get_file_xattr()`` and ``bpf_get_dentry_xattr()``. A labeled inode
+``bpf_get_file_xattr()``, ``bpf_get_dentry_xattr()`` and, for a
+directory an entry goes into, ``bpf_get_inode_xattr()``. A labeled inode
 may be opened for writing, removed, renamed, changed in its attributes or
 xattrs only by a task with runtime authority. Only such a task may set
 the label itself; anyone else's attempt counts as ``SealLabel``, and
@@ -272,7 +273,7 @@ directory, on an open of a file for writing and after an xattr change,
 it records the label for that inode in the ``seal_dir_marks`` map, or
 drops the record when there is no label. The hooks that add an entry to
 a directory, by creation, link or rename, read the directory's label
-from the new entry's parent dentry, require runtime authority when it
+from the directory's inode, require runtime authority when it
 is labeled (``SealEntry``) and refresh the record on the way.
 ``lsm/inode_init_security``, which has no dentry to read from, gives a
 new inode the label of its directory's record, refreshed a moment

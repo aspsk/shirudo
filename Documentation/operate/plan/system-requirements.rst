@@ -91,11 +91,10 @@ Kernel source
        ``inode_file_setattr`` and ``inode_copy_up``. The seal reads
        labels in those hooks and ``shirudo init`` fails to attach them
        without it.
-   * - Trusted ``dentry->d_parent``
-     - Lets an LSM program pass ``dentry->d_parent`` to the xattr kfunc.
+   * - Inode xattr kfunc
+     - Adds ``bpf_get_inode_xattr()``, which reads an xattr of an inode.
        The seal reads the label of the directory a new entry goes into
-       from it; without the patch the verifier refuses the seal's entry
-       hooks.
+       with it; without the patch the seal's entry hooks fail to load.
    * - ``mm_read_access`` LSM hook
      - Adds the ``mm_read_access`` LSM hook, which ``mm_access()`` asks
        before it grants a read-only access to another task's memory to

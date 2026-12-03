@@ -157,12 +157,12 @@ without the protection.
        task's read permission, sleepable LSM programs on
        ``inode_mkdir``, ``inode_link``, ``inode_set_acl``,
        ``inode_remove_acl``, ``inode_file_setattr`` and
-       ``inode_copy_up``, a ``dentry->d_parent`` the verifier trusts,
-       and the ``mm_read_access`` LSM hook. Upstream has none of these,
+       ``inode_copy_up``, a kfunc that reads an xattr of an inode, and
+       the ``mm_read_access`` LSM hook. Upstream has none of these,
        and :src:`kernel/` carries them in the
        target kernel build.
      - T1 needs the ABI, T5 the hook, T3 the label read, the sleepable
-       hooks, the trusted parent and the read-only mm access hook.
+       hooks, the inode xattr read and the read-only mm access hook.
      - Partly. The pre-flight checks ``signed_loader_kernel_abi`` and
        ``kernel_lsm_hooks`` test the ABI and every LSM hook the
        programs attach to, ``tpm_command`` and ``mm_read_access``
@@ -847,10 +847,10 @@ receive no binding to these maps.
 
 A labeled directory takes new entries, by create, mkdir, symlink,
 mknod, hard link or rename, only from authorized tasks (``SealEntry``):
-each entry hook reads the directory's label from the new entry's parent
-dentry, which the carried patches 0022 and 0023 (A3) make possible by
-letting a sleepable program attach to ``inode_mkdir`` and ``inode_link``
-and by trusting ``dentry->d_parent``, and refreshes the directory's
+each entry hook reads the directory's label from the directory's inode,
+which the carried patches 0022 and 0025 (A3) make possible by letting a
+sleepable program attach to ``inode_mkdir`` and ``inode_link`` and by
+adding ``bpf_get_inode_xattr()``, and refreshes the directory's
 mark on the way, from which ``lsm/inode_init_security`` gives the new
 inode its label inside the transaction that creates it. Evicting the
 inode cache therefore opens nothing (``t6118``, ``t6144``). A labeled
