@@ -52,9 +52,9 @@ MASKS = [
 
 # The body the example pages print for node A after release 1.1.0: six
 # conditions and no image keys.
-PAGE_BODY_LEN = 802
+PAGE_BODY_LEN = 804
 PAGE_BODY_SHA256 = \
-    "2e2a4ae6919b10ab71ac0f11857dadca0eb1dcc2f6c280c0c70f1a72fbf5ce59"
+    "aea542dbefc9b13409f24e2f99e47dd90e28add560fcfb36cfa3e344d3d06436"
 PAGE_COND = 0x555
 
 VERSION_ID = "d6d918ad22ff597579e6678bef75adca84d30f9661e0b7bbdbf534eebc138c1f"
