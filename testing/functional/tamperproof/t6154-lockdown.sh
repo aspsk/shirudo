@@ -36,9 +36,13 @@ except OSError as e:
 counter total >/dev/null || test_skip_all "no integrity counters"
 
 # The guest's modules are signed; a copy without the signature is what the
-# kernel asks lockdown about.
+# kernel asks lockdown about. A livepatch module is passed over: bpf2
+# refuses it before the signature check, on the Livepatch counter (t6160).
 test_expect_success 'a module without its signature is refused and counted' '
-	module=$(find "/lib/modules/$(uname -r)" -name "*.ko" | head -1) &&
+	module=$(find "/lib/modules/$(uname -r)" -name "*.ko" |
+		while read -r m; do
+			grep -q -a -F "livepatch=" "$m" || { printf "%s\n" "$m"; break; }
+		done) &&
 	[ -n "$module" ] &&
 	now=$(counter ModuleSignature) &&
 	python3 - "$module" "$W/unsigned.ko" >"$W/module" <<-\PY &&
